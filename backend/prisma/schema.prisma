@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  passwordHash String         @map("password_hash")
+  name         String
+  role         String         @default("user")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  documents    Document[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Document {
+  id          String            @id @default(uuid())
+  userId      String            @map("user_id")
+  name        String
+  description String?
+  category    String
+  s3Key       String            @map("s3_key")
+  s3Url       String            @map("s3_url")
+  fileSize    Int               @map("file_size")
+  fileType    String            @map("file_type")
+  version     Int               @default(1)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shareLinks  ShareLink[]
+  versions    DocumentVersion[]
+
+  @@index([userId])
+  @@index([category])
+  @@index([fileType])
+  @@index([createdAt])
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id         String   @id @default(uuid())
+  documentId String   @map("document_id")
+  version    Int
+  s3Key      String   @map("s3_key")
+  s3Url      String   @map("s3_url")
+  fileSize   Int      @map("file_size")
+  fileType   String   @map("file_type")
+  createdAt  DateTime @default(now()) @map("created_at")
+  
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("document_versions")
+}
+
+model ShareLink {
+  id         String    @id @default(uuid())
+  documentId String    @map("document_id")
+  token      String    @unique
+  expiresAt  DateTime? @map("expires_at")
+  accessCount Int      @default(0) @map("access_count")
+  maxAccess  Int?      @map("max_access")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  
+  document   Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([documentId])
+  @@map("share_links")
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  color     String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("categories")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  type      String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  metadata  String?
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([read])
+  @@map("notifications")
+}
